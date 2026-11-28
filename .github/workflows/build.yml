@@ -1,4 +1,4 @@
-# Builds EQEmu server 23.10.3 for Windows with the bot-control change (patch_bots.py), Lua and Perl 5.24,
+# Builds EQEmu server 23.10.3 for Windows with the bot-control changes (patch_bots.py, patch_camp.py), Lua and Perl 5.24,
 # and saves the programs as a download ("eqemu-windows") at the bottom of the run's page.
 # Run it from the Actions tab: "Build EQEmu (bot control)" -> Run workflow.
 name: Build EQEmu (bot control)
@@ -31,6 +31,9 @@ jobs:
 
       - name: Apply the bot-control change
         run: python tools/patch_bots.py src
+
+      - name: Apply the camp-room change
+        run: python tools/patch_camp.py src
 
       - name: Get Strawberry Perl 5.24 (same Perl as the official server)
         shell: pwsh
