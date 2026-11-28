@@ -1,0 +1,70 @@
+# Builds EQEmu server 23.10.3 for Windows with the bot-control change (patch_bots.py), Lua and Perl 5.24,
+# and saves the programs as a download ("eqemu-windows") at the bottom of the run's page.
+# Run it from the Actions tab: "Build EQEmu (bot control)" -> Run workflow.
+name: Build EQEmu (bot control)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: EQEmu release tag to build
+        default: v23.10.3
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - name: Allow long paths
+        run: git config --global core.longpaths true
+
+      - name: Get this repository (the patch script)
+        uses: actions/checkout@v4
+        with:
+          path: tools
+
+      - name: Get EQEmu ${{ inputs.version }}
+        uses: actions/checkout@v4
+        with:
+          repository: EQEmu/Server
+          ref: ${{ inputs.version }}
+          path: src
+          submodules: recursive
+
+      - name: Apply the bot-control change
+        run: python tools/patch_bots.py src
+
+      - name: Get Strawberry Perl 5.24 (same Perl as the official server)
+        shell: pwsh
+        run: |
+          $url = "https://strawberryperl.com/download/5.24.4.1/strawberry-perl-5.24.4.1-64bit-portable.zip"
+          Invoke-WebRequest $url -OutFile sp.zip
+          Expand-Archive sp.zip -DestinationPath C:\sp
+          "C:\sp\perl\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Set up Visual Studio
+        uses: TheMrMilchmann/setup-msvc-dev@v3
+        with:
+          arch: x64
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S src -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
+            -DEQEMU_BUILD_LOGIN=ON `
+            -DEQEMU_BUILD_LUA=ON `
+            -DEQEMU_BUILD_PERL=ON `
+            -DEQEMU_BUILD_ZLIB=ON `
+            -DPERL_EXECUTABLE=C:/sp/perl/bin/perl.exe
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config RelWithDebInfo --target ALL_BUILD -- /m
+
+      - name: Save the server programs
+        uses: actions/upload-artifact@v4
+        with:
+          name: eqemu-windows
+          path: |
+            build/**/RelWithDebInfo/*.exe
+            build/**/RelWithDebInfo/*.dll
+          if-no-files-found: error
