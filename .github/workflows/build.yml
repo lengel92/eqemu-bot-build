@@ -35,6 +35,9 @@ jobs:
       - name: Apply the camp-room change
         run: python tools/patch_camp.py src
 
+      - name: Bots keep their own level
+        run: python -c "p='src/zone/bot.cpp'; s=open(p).read(); a='if (GetBotOwner()->GetLevel() != GetLevel())'; assert s.count(a) == 1, 'line not found'; open(p,'w').write(s.replace(a, 'if (RuleB(Bots, BotLevelsWithOwner) && GetBotOwner()->GetLevel() != GetLevel())'))"
+
       - name: Get Strawberry Perl 5.24 (same Perl as the official server)
         shell: pwsh
         run: |
